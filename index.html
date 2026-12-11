@@ -1,24 +1,1089 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chatbot Website</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>tren tiktok tang</title>
+  <!-- Tailwind CSS untuk tata letak & gaya UI modern -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- MediaPipe Hands & Camera Utils via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --app-w: 100vw;
+      --app-h: 100dvh;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: 100vw;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      background-color: #09090b;
+      color: #ffffff;
+    }
+
+    /* Container Presisi Mengikuti Visual Viewport Chrome HP */
+    #camera-wrapper {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--app-w, 100vw);
+      height: var(--app-h, 100dvh);
+      max-width: 100vw;
+      max-height: 100dvh;
+      background: #121216;
+      overflow: hidden;
+    }
+
+    /* Mode Fullscreen */
+    #camera-wrapper.fullscreen-mode {
+      width: var(--app-w, 100vw) !important;
+      height: var(--app-h, 100dvh) !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    /* Video Webcam (Bidang Pandang Penuh Tanpa Nge-Zoom Berlebih) */
+    #webcam {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--app-w, 100%);
+      height: var(--app-h, 100%);
+      max-width: 100vw;
+      max-height: 100dvh;
+      object-fit: contain;
+      background-color: #09090b;
+      transform: scaleX(-1);
+      z-index: 1;
+      transition: filter 0.4s ease;
+    }
+
+    #webcam.rear-camera {
+      transform: scaleX(1);
+    }
+
+    /* Filter Warna Video Berdasarkan Mode */
+    #webcam.mode-rain {
+      filter: brightness(0.76) contrast(1.16) saturate(0.62) hue-rotate(190deg);
+    }
+
+    #webcam.mode-love {
+      filter: brightness(1.06) contrast(1.04) saturate(1.25);
+    }
+
+    #webcam.mode-disco {
+      animation: discoVideoShift 1.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes discoVideoShift {
+      0% { filter: contrast(1.2) saturate(1.45) hue-rotate(0deg); }
+      33% { filter: contrast(1.22) saturate(1.5) hue-rotate(65deg); }
+      66% { filter: contrast(1.2) saturate(1.45) hue-rotate(195deg); }
+      100% { filter: contrast(1.25) saturate(1.55) hue-rotate(300deg); }
+    }
+
+    /* Layer Tint / Latar Warna Dinamis */
+    #color-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      transition: background 0.45s ease, opacity 0.45s ease;
+      background: transparent;
+    }
+
+    #color-overlay.mode-rain {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.48) 55%, rgba(15, 23, 42, 0.65) 100%);
+    }
+
+    #color-overlay.mode-love {
+      background: radial-gradient(circle at center, rgba(255, 105, 180, 0.22) 0%, rgba(255, 20, 147, 0.48) 100%);
+    }
+
+    #color-overlay.mode-disco {
+      animation: discoBgPulse 0.55s infinite alternate ease-in-out;
+    }
+
+    @keyframes discoBgPulse {
+      0% { background: rgba(255, 0, 110, 0.36); }
+      25% { background: rgba(0, 240, 255, 0.36); }
+      50% { background: rgba(168, 85, 247, 0.38); }
+      75% { background: rgba(250, 204, 21, 0.34); }
+      100% { background: rgba(16, 185, 129, 0.36); }
+    }
+
+    /* Canvas Partikel (Sparkles/Fireworks, Love, Laser Diskotik) */
+    #fx-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--app-w, 100%);
+      height: var(--app-h, 100%);
+      max-width: 100vw;
+      max-height: 100dvh;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    /* UI Layer di Atas Canvas dengan Safe Area HP & Tanpa Overflow Horizontal */
+    #ui-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      max-width: 100vw;
+      height: 100%;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      padding-left: max(10px, env(safe-area-inset-left));
+      padding-right: max(10px, env(safe-area-inset-right));
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Animasi Transisi Badge */
+    .glass-pill {
+      background: rgba(18, 18, 24, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-active {
+      background: linear-gradient(135deg, #fe2c55 0%, #ff0050 100%) !important;
+      border-color: rgba(255, 255, 255, 0.5) !important;
+      box-shadow: 0 6px 20px rgba(254, 44, 85, 0.45);
+      transform: translateY(-2px);
+    }
+
+    /* Animasi Spinner Loading */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-spin {
+      animation: spin 1s linear infinite;
+    }
+  </style>
 </head>
 <body>
-    <div class="chat-container">
-        <div class="chat-header">
-            <h2>Chatbot</h2>
-        </div>
-        <div class="chat-log" id="chatLog">
-            <!-- Pesan chat akan ditampilkan di sini -->
-        </div>
-        <div class="chat-input">
-            <input type="text" id="userInput" placeholder="Ketik pesan Anda...">
-            <button onclick="sendMessage()">Kirim</button>
-        </div>
+
+  <!-- Container Utama Kamera 9:16 -->
+  <div id="camera-wrapper">
+    <!-- Feed Kamera Live -->
+    <video id="webcam" autoplay playsinline muted></video>
+
+    <!-- Overlay Tint Warna (Mendung / Pink / Disko) -->
+    <div id="color-overlay"></div>
+
+    <!-- Canvas Animasi Efek Partikel & Pencahayaan -->
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- Layar Loading / Izin Kamera -->
+    <div id="status-screen" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-zinc-950/90 px-6 text-center backdrop-blur-md">
+      <div id="loader-icon" class="w-11 h-11 rounded-full border-4 border-pink-500 border-t-transparent loader-spin mb-4"></div>
+      <span class="text-[11px] font-bold uppercase tracking-widest text-pink-400 mb-1">tren tiktok tang</span>
+      <h2 id="status-title" class="text-base sm:text-lg font-bold text-white mb-2">Menyiapkan Kamera & AI Gestur...</h2>
+      <p id="status-desc" class="text-xs sm:text-sm text-zinc-300 max-w-xs leading-relaxed mb-5">
+        Izinkan akses kamera browser agar filter dapat mendeteksi gerakan tanganmu secara otomatis.
+      </p>
+      <button id="retry-btn" class="hidden interactive px-5 py-2.5 rounded-full bg-pink-600 hover:bg-pink-500 text-white text-xs sm:text-sm font-semibold shadow-lg transition">
+        Coba Aktifkan Kamera Lagi
+      </button>
     </div>
-    <script src="script.js"></script>
+
+    <!-- Tombol Tampilkan Kembali UI (Muncul saat mode rekam bersih aktif) -->
+    <button id="show-ui-btn" title="Tampilkan Kontrol UI"
+      style="top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));"
+      class="hidden interactive absolute z-30 glass-pill px-3 py-1.5 rounded-full text-xs font-semibold text-white/90 hover:bg-white/20 transition flex items-center gap-1.5 shadow-lg">
+      <span>👁️</span> Tampilkan UI
+    </button>
+
+    <!-- Lapisan UI Kontrol Utama -->
+    <div id="ui-layer">
+      <!-- Bagian Atas: Branding, Status Gestur & Tombol Utilitas -->
+      <div class="flex flex-col gap-1.5 w-full min-w-0">
+        <!-- Baris Judul Aplikasi Ringkas (Aman di layar 360px) -->
+        <div class="flex flex-wrap items-center justify-between gap-1 w-full min-w-0">
+          <div class="glass-pill px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow min-w-0">
+            <span class="w-2 h-2 rounded-full bg-pink-500 animate-pulse shrink-0"></span>
+            <span class="text-[clamp(10px,2.9vw,12px)] font-extrabold tracking-tight text-white truncate">tren tiktok tang</span>
+          </div>
+
+          <!-- Tombol Aksi Kanan Atas (Ganti Kamera, Panduan, Sembunyikan UI) -->
+          <div class="flex items-center gap-1 interactive shrink-0">
+            <button id="switch-cam-btn" title="Ganti Kamera Depan/Belakang"
+              class="glass-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs hover:bg-white/20 transition">
+              🔄
+            </button>
+            <button id="guide-toggle-btn" title="Panduan Gestur"
+              class="glass-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs hover:bg-white/20 transition">
+              ❓
+            </button>
+            <button id="fullscreen-btn" title="Layar Penuh"
+              class="glass-pill w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs hover:bg-white/20 transition">
+              ⛶
+            </button>
+            <button id="hide-ui-btn" title="Sembunyikan UI untuk Rekam Layar"
+              class="glass-pill px-2 h-7 sm:h-8 rounded-full flex items-center gap-1 text-[clamp(10px,2.7vw,11px)] font-semibold hover:bg-white/20 transition">
+              <span>🎬</span> <span>Rekam Bersih</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Indikator Gestur Aktif (Full-width & Kompak di Layar Kecil) -->
+        <div id="gesture-badge" class="glass-pill px-2.5 py-1.5 rounded-2xl flex items-center gap-2 shadow-lg transition-all duration-300 w-full min-w-0">
+          <span id="gesture-emoji" class="text-base sm:text-lg leading-none shrink-0">👋</span>
+          <div class="flex flex-col min-w-0 flex-1">
+            <span id="gesture-label" class="text-[clamp(11px,3.1vw,13px)] font-bold tracking-wide text-white truncate">Tunjukkan Gestur</span>
+            <span id="gesture-sub" class="text-[clamp(9px,2.6vw,11px)] text-zinc-300 truncate">👎 Hujan Mendung  •  🫰 Love  •  🤘 Laser Disko</span>
+          </div>
+        </div>
+
+        <!-- Panel Panduan Gestur (Collapsible) -->
+        <div id="guide-panel" class="interactive glass-pill rounded-2xl p-3 text-xs text-zinc-200 shadow-xl transition-all">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-white flex items-center gap-1.5 text-[11px]">✨ Panduan tren tiktok tang</span>
+            <button id="close-guide-btn" class="text-zinc-400 hover:text-white px-1.5 py-0.5 rounded">✕</button>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5 text-[11px]">
+            <div class="flex items-center gap-2.5 bg-white/5 p-2 rounded-xl">
+              <span class="text-lg">👎</span>
+              <div>
+                <p class="font-semibold text-sky-300">Jempol ke Bawah</p>
+                <p class="text-zinc-300">Awan mendung gelap bergerak & hujan deras turun dengan kilatan petir.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 bg-white/5 p-2 rounded-xl">
+              <span class="text-lg">🫰</span>
+              <div>
+                <p class="font-semibold text-pink-300">Finger Heart / Love Dua Tangan</p>
+                <p class="text-zinc-300">Latar pink estetik & ikon hati merah-pink melayang ke atas.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5 bg-white/5 p-2 rounded-xl">
+              <span class="text-lg">🤘</span>
+              <div>
+                <p class="font-semibold text-purple-300">Telunjuk & Kelingking Naik</p>
+                <p class="text-zinc-300">Sorotan laser warna-warni & kilatan lampu diskotik.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian Bawah: Tombol Tes Manual / Pengunci Efek -->
+      <div class="flex flex-col gap-1.5 interactive w-full min-w-0">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-[clamp(10px,2.8vw,11px)] font-medium text-white/85 drop-shadow">Mode Efek:</span>
+          <span id="lock-indicator" class="text-[clamp(9px,2.6vw,10px)] px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 font-semibold">
+            Auto AI
+          </span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 w-full">
+          <button data-mode="auto" class="mode-btn btn-active glass-pill py-1.5 sm:py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition min-w-0">
+            <span class="text-sm leading-none">🤖</span>
+            <span class="text-[clamp(9px,2.6vw,10px)] font-semibold truncate max-w-full">Normal</span>
+          </button>
+          <button data-mode="rain" class="mode-btn glass-pill py-1.5 sm:py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition hover:bg-white/15 min-w-0">
+            <span class="text-sm leading-none">👎</span>
+            <span class="text-[clamp(9px,2.6vw,10px)] font-semibold truncate max-w-full">Hujan</span>
+          </button>
+          <button data-mode="love" class="mode-btn glass-pill py-1.5 sm:py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition hover:bg-white/15 min-w-0">
+            <span class="text-sm leading-none">🫰</span>
+            <span class="text-[clamp(9px,2.6vw,10px)] font-semibold truncate max-w-full">Love</span>
+          </button>
+          <button data-mode="disco" class="mode-btn glass-pill py-1.5 sm:py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition hover:bg-white/15 min-w-0">
+            <span class="text-sm leading-none">🤘</span>
+            <span class="text-[clamp(9px,2.6vw,10px)] font-semibold truncate max-w-full">Diskotik</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * APLIKASI FILTER AR GESTUR TANGAN TIKTOK (tren tiktok tang)
+     * Menggunakan MediaPipe Hands untuk deteksi gestur real-time + HTML5 Canvas
+     * untuk render efek hujan mendung, hujan hati pink, dan laser diskotik.
+     * ============================================================================
+     */
+
+    // Referensi Elemen DOM
+    const wrapperEl = document.getElementById('camera-wrapper');
+    const videoEl = document.getElementById('webcam');
+    const colorOverlayEl = document.getElementById('color-overlay');
+    const canvasEl = document.getElementById('fx-canvas');
+    const ctx = canvasEl.getContext('2d');
+
+    const statusScreen = document.getElementById('status-screen');
+    const loaderIcon = document.getElementById('loader-icon');
+    const statusTitle = document.getElementById('status-title');
+    const statusDesc = document.getElementById('status-desc');
+    const retryBtn = document.getElementById('retry-btn');
+
+    const gestureEmojiEl = document.getElementById('gesture-emoji');
+    const gestureLabelEl = document.getElementById('gesture-label');
+    const gestureSubEl = document.getElementById('gesture-sub');
+    const lockIndicatorEl = document.getElementById('lock-indicator');
+
+    const uiLayerEl = document.getElementById('ui-layer');
+    const hideUiBtn = document.getElementById('hide-ui-btn');
+    const showUiBtn = document.getElementById('show-ui-btn');
+    const switchCamBtn = document.getElementById('switch-cam-btn');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const guideToggleBtn = document.getElementById('guide-toggle-btn');
+    const closeGuideBtn = document.getElementById('close-guide-btn');
+    const guidePanel = document.getElementById('guide-panel');
+    const modeButtons = document.querySelectorAll('.mode-btn');
+
+    // State Aplikasi
+    let currentEffect = 'none';      // 'none' | 'rain' | 'love' | 'disco'
+    let manualOverride = null;       // null (Auto AI) | 'rain' | 'love' | 'disco'
+    let detectedGesture = 'none';
+    let gestureHoldCounter = 0;      // Debounce agar transisi mulus dan tidak berkedip
+    let lastCandidate = 'none';
+    let facingMode = 'user';         // 'user' (depan) | 'environment' (belakang)
+    let currentStream = null;
+    let handsInstance = null;
+    let isProcessingLoopRunning = false;
+
+    // Koleksi Partikel Animasi
+    let rainDrops = [];
+    let stormClouds = [];
+    let lightningFlash = 0;
+    let floatingHearts = [];
+    let discoLasers = [];
+    let discoBeams = [];
+    let discoParticles = [];
+    let frameTick = 0;
+    let viewportWidth = window.innerWidth;
+    let viewportHeight = window.innerHeight;
+
+    // ============================================================================
+    // 1. SINKRONISASI VISUAL VIEWPORT CHROME HP & UKURAN CANVAS (DPR SCALING)
+    // ============================================================================
+    function syncViewportAndCanvas() {
+      const vv = window.visualViewport;
+      const w = Math.floor(vv ? vv.width : window.innerWidth);
+      const h = Math.floor(vv ? vv.height : window.innerHeight);
+
+      viewportWidth = w;
+      viewportHeight = h;
+
+      document.documentElement.style.setProperty('--app-w', `${w}px`);
+      document.documentElement.style.setProperty('--app-h', `${h}px`);
+
+      if (vv) {
+        wrapperEl.style.transform = `translate(${vv.offsetLeft}px, ${vv.offsetTop}px)`;
+      } else {
+        wrapperEl.style.transform = 'none';
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasEl.width = Math.round(w * dpr);
+      canvasEl.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      initParticles();
+    }
+
+    function resizeCanvas() {
+      syncViewportAndCanvas();
+    }
+
+    function initParticles() {
+      const w = viewportWidth;
+      const h = viewportHeight;
+
+      // Inisialisasi Tetesan Hujan Deras (Untuk Gestur Jempol ke Bawah)
+      rainDrops = [];
+      for (let i = 0; i < 160; i++) {
+        rainDrops.push({
+          x: Math.random() * (w + 100) - 50,
+          y: Math.random() * h,
+          len: 16 + Math.random() * 24,
+          speedY: 13 + Math.random() * 11,
+          speedX: -2.2 - Math.random() * 1.5,
+          alpha: 0.35 + Math.random() * 0.5,
+          thickness: 1.1 + Math.random() * 1.3
+        });
+      }
+
+      // Inisialisasi Awan Mendung Berlapis di Bagian Atas Layar
+      stormClouds = [];
+      for (let i = 0; i < 8; i++) {
+        stormClouds.push({
+          x: (w / 6) * i - 50,
+          y: 12 + (i % 3) * 24,
+          radius: 58 + Math.random() * 38,
+          speed: (i % 2 === 0 ? 1 : -1) * (0.25 + Math.random() * 0.3),
+          shade: i % 2 === 0 ? 'rgba(20, 27, 42, 0.9)' : 'rgba(38, 48, 68, 0.86)'
+        });
+      }
+
+      // Inisialisasi Hati Berterbangan (Untuk Gestur Love)
+      floatingHearts = [];
+      for (let i = 0; i < 44; i++) {
+        floatingHearts.push(createHeart(w, h, true));
+      }
+
+      // Inisialisasi Sorotan Lampu & Garis Laser Diskotik (Untuk Gestur Telunjuk & Kelingking)
+      const neonColors = ['#ff0055', '#00f0ff', '#a855f7', '#facc15', '#10b981', '#ff2a85'];
+      discoBeams = [];
+      for (let i = 0; i < 6; i++) {
+        discoBeams.push({
+          originX: (w / 5) * i,
+          originY: -20,
+          baseAngle: Math.PI / 2 + (i - 2.5) * 0.22,
+          swingRange: 0.52,
+          speed: 0.035 + Math.random() * 0.025,
+          phase: Math.random() * Math.PI * 2,
+          color: neonColors[i % neonColors.length],
+          width: 70 + Math.random() * 48
+        });
+      }
+
+      // Garis Laser Tajam Menyapu Layar ala Video Contoh
+      discoLasers = [];
+      for (let i = 0; i < 10; i++) {
+        const fromLeft = i % 2 === 0;
+        discoLasers.push({
+          originX: fromLeft ? -10 : w + 10,
+          originY: h * (0.1 + (i % 5) * 0.18),
+          baseAngle: fromLeft ? 0.12 : Math.PI - 0.12,
+          swing: 0.55,
+          speed: 0.045 + Math.random() * 0.035,
+          phase: Math.random() * Math.PI * 2,
+          color: neonColors[i % neonColors.length],
+          thickness: 2 + Math.random() * 2.2
+        });
+      }
+
+      // Partikel Kilau Diskotik (Bokeh Cahaya)
+      discoParticles = [];
+      for (let i = 0; i < 48; i++) {
+        discoParticles.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 2 + Math.random() * 5,
+          color: neonColors[Math.floor(Math.random() * neonColors.length)],
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: (Math.random() - 0.5) * 2.4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function createHeart(w, h, randomY = false) {
+      const colors = ['#ff1744', '#ff2e63', '#ff4d8d', '#ff0055', '#ff7597'];
+      return {
+        x: Math.random() * w,
+        y: randomY ? Math.random() * h : h + 20 + Math.random() * 80,
+        size: 16 + Math.random() * 24,
+        speedY: 2.1 + Math.random() * 2.9,
+        swaySpeed: 0.02 + Math.random() * 0.03,
+        swayAmp: 12 + Math.random() * 22,
+        phase: Math.random() * Math.PI * 2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        opacity: 0.72 + Math.random() * 0.28,
+        rotation: (Math.random() - 0.5) * 0.35
+      };
+    }
+
+    window.addEventListener('resize', syncViewportAndCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportAndCanvas, 120));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportAndCanvas);
+      window.visualViewport.addEventListener('scroll', syncViewportAndCanvas);
+    }
+    syncViewportAndCanvas();
+
+    // ============================================================================
+    // 2. LOGIKA DETEKSI GESTUR TANGAN (MEDIAPIPE LANDMARKS)
+    // ============================================================================
+    function distance2D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function classifyHands(multiHandLandmarks) {
+      if (!multiHandLandmarks || multiHandLandmarks.length === 0) {
+        return 'none';
+      }
+
+      // Cek gestur Love Dua Tangan (jika terdeteksi 2 tangan berdekatan membentuk hati)
+      if (multiHandLandmarks.length === 2) {
+        const h1 = multiHandLandmarks[0];
+        const h2 = multiHandLandmarks[1];
+        const indexDist = distance2D(h1[8], h2[8]);
+        const thumbDist = distance2D(h1[4], h2[4]);
+        if (indexDist < 0.14 && thumbDist < 0.16) {
+          return 'love';
+        }
+      }
+
+      // Evaluasi setiap tangan yang terlihat
+      for (const lm of multiHandLandmarks) {
+        const wrist = lm[0];
+        const thumbCMC = lm[1];
+        const thumbMCP = lm[2];
+        const thumbIP = lm[3];
+        const thumbTip = lm[4];
+
+        const indexMCP = lm[5];
+        const indexPIP = lm[6];
+        const indexTip = lm[8];
+
+        const middleMCP = lm[9];
+        const middlePIP = lm[10];
+        const middleTip = lm[12];
+
+        const ringMCP = lm[13];
+        const ringPIP = lm[14];
+        const ringTip = lm[16];
+
+        const pinkyMCP = lm[17];
+        const pinkyPIP = lm[18];
+        const pinkyTip = lm[20];
+
+        // Skala telapak tangan untuk normalisasi jarak
+        const palmSize = Math.max(distance2D(wrist, middleMCP), 0.05);
+
+        // Status jari terangkat (ujung jari lebih tinggi / Y lebih kecil daripada sendi PIP)
+        const indexUp = indexTip.y < indexPIP.y - 0.02;
+        const middleUp = middleTip.y < middlePIP.y - 0.02;
+        const ringUp = ringTip.y < ringPIP.y - 0.02;
+        const pinkyUp = pinkyTip.y < pinkyPIP.y - 0.02;
+
+        // Status jari tertekuk
+        const indexCurled = indexTip.y > indexPIP.y;
+        const middleCurled = middleTip.y > middlePIP.y;
+        const ringCurled = ringTip.y > ringPIP.y;
+        const pinkyCurled = pinkyTip.y > pinkyPIP.y;
+
+        // ------------------------------------------------------------------
+        // GESTUR 1: JEMPOL KE BAWAH (Thumbs Down -> Hujan Deras & Awan Mendung)
+        // ------------------------------------------------------------------
+        const thumbPointingDown =
+          thumbTip.y > thumbIP.y + 0.02 &&
+          thumbTip.y > thumbMCP.y + 0.04 &&
+          thumbTip.y > wrist.y + 0.03;
+
+        // Pada posisi jempol ke bawah, keempat jari lainnya menggenggam (jarak ujung jari ke pangkal dekat)
+        const fingersFoldedIn =
+          distance2D(indexTip, indexMCP) < palmSize * 0.95 &&
+          distance2D(middleTip, middleMCP) < palmSize * 0.95 &&
+          distance2D(ringTip, ringMCP) < palmSize * 0.95 &&
+          distance2D(pinkyTip, pinkyMCP) < palmSize * 0.95;
+
+        if (thumbPointingDown && fingersFoldedIn) {
+          return 'rain';
+        }
+
+        // ------------------------------------------------------------------
+        // GESTUR 2: LOVE / FINGER HEART (Jempol & Telunjuk Menyilang/Mencubit)
+        // ------------------------------------------------------------------
+        const pinchDist = distance2D(thumbTip, indexTip) / palmSize;
+        const thumbAndIndexElevated =
+          thumbTip.y < wrist.y &&
+          indexTip.y < wrist.y &&
+          middleCurled &&
+          ringCurled &&
+          pinkyCurled;
+
+        if (pinchDist < 0.42 && thumbAndIndexElevated) {
+          return 'love';
+        }
+
+        // ------------------------------------------------------------------
+        // GESTUR 3: TELUNJUK & KELINGKING NAIK (Rock / Horns -> Laser Diskotik)
+        // ------------------------------------------------------------------
+        if (indexUp && pinkyUp && middleCurled && ringCurled) {
+          return 'disco';
+        }
+      }
+
+      return 'none';
+    }
+
+    // ============================================================================
+    // 3. MANAJEMEN PERUBAHAN EFEK & TAMPILAN BADGE UI
+    // ============================================================================
+    function applyEffectMode(mode) {
+      if (currentEffect === mode) return;
+      currentEffect = mode;
+
+      // Reset class video & overlay
+      videoEl.classList.remove('mode-rain', 'mode-love', 'mode-disco');
+      colorOverlayEl.classList.remove('mode-rain', 'mode-love', 'mode-disco');
+
+      if (mode === 'rain') {
+        videoEl.classList.add('mode-rain');
+        colorOverlayEl.classList.add('mode-rain');
+        lightningFlash = 0.45;
+        gestureEmojiEl.textContent = '⛈️';
+        gestureLabelEl.textContent = 'Hujan Deras & Awan Mendung';
+        gestureSubEl.textContent = 'Gestur: Jempol ke Bawah';
+      } else if (mode === 'love') {
+        videoEl.classList.add('mode-love');
+        colorOverlayEl.classList.add('mode-love');
+        gestureEmojiEl.textContent = '💖';
+        gestureLabelEl.textContent = 'Love Vibes & Latar Pink';
+        gestureSubEl.textContent = 'Gestur: Finger Heart / Love';
+      } else if (mode === 'disco') {
+        videoEl.classList.add('mode-disco');
+        colorOverlayEl.classList.add('mode-disco');
+        gestureEmojiEl.textContent = '🪩';
+        gestureLabelEl.textContent = 'Laser & Lampu Diskotik';
+        gestureSubEl.textContent = 'Gestur: Telunjuk & Kelingking';
+      } else {
+        gestureEmojiEl.textContent = '👋';
+        gestureLabelEl.textContent = 'Tunjukkan Gestur';
+        gestureSubEl.textContent = '👎 Hujan Mendung  •  🫰 Love  •  🤘 Laser Disko';
+      }
+    }
+
+    // ============================================================================
+    // 4. RENDER LOOP ANIMASI CANVAS (HUJAN MENDUNG, HATI PINK, LASER DISKOTIK)
+    // ============================================================================
+    function drawHeartShape(ctx, x, y, size, color, opacity, rotation) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+
+      const topCurveHeight = size * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(0, topCurveHeight);
+      ctx.bezierCurveTo(0, 0, -size / 2, 0, -size / 2, topCurveHeight);
+      ctx.bezierCurveTo(-size / 2, (size + topCurveHeight) / 2, 0, (size + topCurveHeight) / 1.35, 0, size);
+      ctx.bezierCurveTo(0, (size + topCurveHeight) / 1.35, size / 2, (size + topCurveHeight) / 2, size / 2, topCurveHeight);
+      ctx.bezierCurveTo(size / 2, 0, 0, 0, 0, topCurveHeight);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawFourPointStar(ctx, x, y, radius, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      const inner = radius * 0.28;
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? radius : inner;
+        const angle = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+        else ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderEffects() {
+      frameTick++;
+      const w = viewportWidth;
+      const h = viewportHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // --- EFEK 1: HUJAN DERAS, AWAN MENDUNG & PETIR ---
+      if (currentEffect === 'rain') {
+        // Kilatan petir sesekali di balik awan
+        if (Math.random() < 0.008 && lightningFlash <= 0) {
+          lightningFlash = 0.5 + Math.random() * 0.35;
+        }
+        if (lightningFlash > 0) {
+          ctx.fillStyle = `rgba(219, 234, 254, ${lightningFlash * 0.45})`;
+          ctx.fillRect(0, 0, w, h);
+          lightningFlash -= 0.055;
+        }
+
+        // Gambar garis hujan deras miring
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (const drop of rainDrops) {
+          ctx.strokeStyle = `rgba(186, 230, 253, ${drop.alpha})`;
+          ctx.lineWidth = drop.thickness;
+          ctx.beginPath();
+          ctx.moveTo(drop.x, drop.y);
+          ctx.lineTo(drop.x + drop.speedX * 1.4, drop.y + drop.len);
+          ctx.stroke();
+
+          drop.x += drop.speedX;
+          drop.y += drop.speedY;
+
+          if (drop.y > h) {
+            drop.y = -drop.len;
+            drop.x = Math.random() * (w + 100) - 50;
+          }
+        }
+        ctx.restore();
+
+        // Gambar kumpulan awan mendung gelap di bagian atas
+        for (const cloud of stormClouds) {
+          cloud.x += cloud.speed;
+          if (cloud.x > w + 110) cloud.x = -110;
+          if (cloud.x < -110) cloud.x = w + 110;
+
+          ctx.save();
+          ctx.fillStyle = cloud.shade;
+          ctx.shadowColor = 'rgba(10, 14, 24, 0.85)';
+          ctx.shadowBlur = 24;
+
+          ctx.beginPath();
+          ctx.arc(cloud.x, cloud.y, cloud.radius, 0, Math.PI * 2);
+          ctx.arc(cloud.x + cloud.radius * 0.72, cloud.y + 8, cloud.radius * 0.84, 0, Math.PI * 2);
+          ctx.arc(cloud.x - cloud.radius * 0.72, cloud.y + 10, cloud.radius * 0.8, 0, Math.PI * 2);
+          ctx.arc(cloud.x + cloud.radius * 0.25, cloud.y - 16, cloud.radius * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // --- EFEK 2: LOVE BERTERBANGAN & GLOW PINK ---
+      if (currentEffect === 'love') {
+        for (let i = 0; i < floatingHearts.length; i++) {
+          const heart = floatingHearts[i];
+          heart.y -= heart.speedY;
+          heart.phase += heart.swaySpeed;
+          const drawX = heart.x + Math.sin(heart.phase) * heart.swayAmp;
+
+          // Kilau kecil di sekitar hati
+          if (i % 3 === 0) {
+            drawFourPointStar(ctx, drawX + heart.size * 0.5, heart.y + 6, 4, '#ffd1e3', 0.65);
+          }
+
+          drawHeartShape(
+            ctx,
+            drawX,
+            heart.y,
+            heart.size,
+            heart.color,
+            heart.opacity,
+            heart.rotation + Math.sin(heart.phase) * 0.15
+          );
+
+          if (heart.y < -50) {
+            floatingHearts[i] = createHeart(w, h, false);
+          }
+        }
+      }
+
+      // --- EFEK 3: LAMPU SOROT & GARIS LASER DISKOTIK WARNA-WARNI ---
+      if (currentEffect === 'disco') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+
+        // Sorotan lampu panggung berputar dari atas
+        for (const beam of discoBeams) {
+          beam.phase += beam.speed;
+          const angle = beam.baseAngle + Math.sin(beam.phase) * beam.swingRange;
+          const length = h * 1.25;
+
+          const endX = beam.originX + Math.cos(angle) * length;
+          const endY = beam.originY + Math.sin(angle) * length;
+
+          const grad = ctx.createLinearGradient(beam.originX, beam.originY, endX, endY);
+          grad.addColorStop(0, beam.color);
+          grad.addColorStop(0.65, beam.color + '55');
+          grad.addColorStop(1, 'transparent');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(beam.originX - 10, beam.originY);
+          ctx.lineTo(beam.originX + 10, beam.originY);
+          ctx.lineTo(endX + beam.width, endY);
+          ctx.lineTo(endX - beam.width, endY);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Garis laser klub tajam menyapu menyilang di layar (seperti di video contoh)
+        for (const laser of discoLasers) {
+          laser.phase += laser.speed;
+          const angle = laser.baseAngle + Math.sin(laser.phase) * laser.swing;
+          const reach = Math.hypot(w, h) * 1.2;
+          const endX = laser.originX + Math.cos(angle) * reach;
+          const endY = laser.originY + Math.sin(angle) * reach;
+
+          ctx.save();
+          ctx.strokeStyle = laser.color;
+          ctx.shadowColor = laser.color;
+          ctx.shadowBlur = 14;
+          ctx.lineWidth = laser.thickness;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(laser.originX, laser.originY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          // Inti garis laser putih terang
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = laser.thickness * 0.4;
+          ctx.beginPath();
+          ctx.moveTo(laser.originX, laser.originY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Partikel kilau cahaya disko berkedip
+        for (const p of discoParticles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.phase += 0.14;
+
+          if (p.x < 0) p.x = w;
+          if (p.x > w) p.x = 0;
+          if (p.y < 0) p.y = h;
+          if (p.y > h) p.y = 0;
+
+          const pulseAlpha = 0.35 + Math.abs(Math.sin(p.phase)) * 0.65;
+          ctx.globalAlpha = pulseAlpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Kilatan strobo lembut mengikuti ritme
+        if (frameTick % 18 === 0) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(renderEffects);
+    }
+
+    // ============================================================================
+    // 5. SETUP MEDIAPIPE HANDS & WEBCAM STREAM (WIDE VIEW TANPA ZOOM BERLEBIH)
+    // ============================================================================
+    async function startCameraStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach((track) => track.stop());
+      }
+
+      // Gunakan constraint natural tanpa memaksa rasio sempit agar kamera HP tidak auto-crop/zoom
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: facingMode
+        },
+        audio: false
+      });
+
+      currentStream = stream;
+      videoEl.srcObject = stream;
+
+      // Pastikan zoom lensa kamera berada di level minimum (1x) jika didukung browser HP
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+        const caps = videoTrack.getCapabilities();
+        if (caps.zoom && typeof caps.zoom.min === 'number') {
+          try {
+            await videoTrack.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
+          } catch (_) {
+            // Abaikan jika perangkat tidak mengizinkan pengaturan zoom manual
+          }
+        }
+      }
+
+      if (facingMode === 'environment') {
+        videoEl.classList.add('rear-camera');
+      } else {
+        videoEl.classList.remove('rear-camera');
+      }
+
+      await videoEl.play();
+      resizeCanvas();
+    }
+
+    async function startCameraAndHands() {
+      statusScreen.classList.remove('hidden');
+      loaderIcon.classList.remove('hidden');
+      retryBtn.classList.add('hidden');
+      statusTitle.textContent = 'Menyiapkan Kamera & AI Gestur...';
+      statusDesc.textContent = 'Izinkan akses kamera browser agar filter dapat mendeteksi gerakan tanganmu secara otomatis.';
+
+      try {
+        if (!handsInstance) {
+          handsInstance = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+
+          handsInstance.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.62,
+            minTrackingConfidence: 0.58
+          });
+
+          handsInstance.onResults((results) => {
+            if (!statusScreen.classList.contains('hidden')) {
+              statusScreen.classList.add('hidden');
+            }
+
+            if (manualOverride !== null) {
+              applyEffectMode(manualOverride);
+              return;
+            }
+
+            const candidate = classifyHands(results.multiHandLandmarks);
+
+            if (candidate === lastCandidate) {
+              gestureHoldCounter++;
+            } else {
+              lastCandidate = candidate;
+              gestureHoldCounter = 1;
+            }
+
+            const requiredFrames = candidate === 'none' ? 10 : 4;
+            if (gestureHoldCounter >= requiredFrames) {
+              detectedGesture = candidate;
+              applyEffectMode(detectedGesture);
+            }
+          });
+        }
+
+        await startCameraStream();
+
+        if (!isProcessingLoopRunning) {
+          isProcessingLoopRunning = true;
+          async function processVideoFrame() {
+            if (videoEl.readyState >= 2 && handsInstance) {
+              await handsInstance.send({ image: videoEl });
+            }
+            requestAnimationFrame(processVideoFrame);
+          }
+          processVideoFrame();
+        }
+      } catch (err) {
+        console.error('Gagal mengakses kamera atau MediaPipe:', err);
+        loaderIcon.classList.add('hidden');
+        retryBtn.classList.remove('hidden');
+        statusTitle.textContent = 'Kamera Tidak Dapat Diakses';
+        statusDesc.textContent =
+          'Pastikan izin kamera di browser sudah diaktifkan dan tidak sedang dipakai aplikasi lain. Kamu tetap bisa mencoba efek memakai tombol manual di bawah!';
+
+        setTimeout(() => {
+          if (!retryBtn.classList.contains('hidden') && !statusScreen.querySelector('.skip-sim-btn')) {
+            const skipBtn = document.createElement('button');
+            skipBtn.textContent = 'Lanjut Mode Simulasi Tanpa Kamera';
+            skipBtn.className = 'skip-sim-btn mt-3 block mx-auto text-xs text-zinc-400 underline hover:text-white';
+            skipBtn.onclick = () => statusScreen.classList.add('hidden');
+            statusScreen.appendChild(skipBtn);
+          }
+        }, 1200);
+      }
+    }
+
+    // ============================================================================
+    // 6. INTERAKSI KONTROL UI (TOMBOL MANUAL, GANTI KAMERA, CLEAN RECORDING)
+    // ============================================================================
+    // 6. INTERAKSI KONTROL UI (TOMBOL MANUAL, FULLSCREEN, CLEAN RECORDING)
+    // ============================================================================
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        modeButtons.forEach((b) => b.classList.remove('btn-active'));
+        btn.classList.add('btn-active');
+
+        const selected = btn.getAttribute('data-mode');
+        if (selected === 'auto') {
+          manualOverride = null;
+          lockIndicatorEl.textContent = 'Auto AI';
+          lockIndicatorEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 font-semibold';
+          applyEffectMode(detectedGesture);
+        } else {
+          manualOverride = selected;
+          lockIndicatorEl.textContent = 'Manual';
+          lockIndicatorEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300 border border-amber-400/30 font-semibold';
+          applyEffectMode(selected);
+        }
+      });
+    });
+
+    // Sembunyikan / Tampilkan UI untuk Rekam Layar Bersih
+    hideUiBtn.addEventListener('click', () => {
+      uiLayerEl.classList.add('opacity-0', 'pointer-events-none');
+      showUiBtn.classList.remove('hidden');
+    });
+
+    showUiBtn.addEventListener('click', () => {
+      uiLayerEl.classList.remove('opacity-0', 'pointer-events-none');
+      showUiBtn.classList.add('hidden');
+    });
+
+    // Ganti Kamera Depan / Belakang
+    switchCamBtn.addEventListener('click', async () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      try {
+        await startCameraStream();
+      } catch (err) {
+        console.error('Gagal mengganti kamera:', err);
+        facingMode = facingMode === 'user' ? 'environment' : 'user';
+      }
+    });
+
+    // Toggle Panduan Gestur
+    guideToggleBtn.addEventListener('click', () => {
+      guidePanel.classList.toggle('hidden');
+    });
+
+    closeGuideBtn.addEventListener('click', () => {
+      guidePanel.classList.add('hidden');
+    });
+
+    // Toggle Layar Penuh
+    fullscreenBtn.addEventListener('click', () => {
+      wrapperEl.classList.toggle('fullscreen-mode');
+      setTimeout(resizeCanvas, 100);
+    });
+
+    retryBtn.addEventListener('click', startCameraAndHands);
+
+    // Mulai render efek dan inisialisasi kamera saat halaman dimuat
+    window.onload = () => {
+      renderEffects();
+      startCameraAndHands();
+    };
+  </script>
 </body>
 </html>
